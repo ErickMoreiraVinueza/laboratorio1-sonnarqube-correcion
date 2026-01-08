@@ -1,65 +1,63 @@
-const express = require('express');
-const db = require('../config/db');
-
+const express = require('express'); // usando el SRP ya que ahora este archivo solo recibe y responde las peticiones, eliminando el codigo duplicado tambien
 const router = express.Router();
+const spaceRepository = require('../repositories/SpaceRepository');
 
-// GET all spaces 
-router.get('/', async (req, res) => {
+// Obtener todos espacios
+router.get('/', async (req, res, next) => {
   try {
-    const search = req.query.search || '';
-    const result = await db.rawQuery(`SELECT * FROM spaces WHERE number LIKE '%${search}%'`);
+    const search = req.query.search;
+    const result = await spaceRepository.findAll(search);
     res.json(result.rows);
   } catch (err) {
-    res.status(500).send(err.message);
+    next(err); // se pasa el error al middleware centralizado de server.js
   }
 });
 
-// GET one space
-router.get('/:id', async (req, res) => {
+// Obtener un espacio
+router.get('/:id', async (req, res, next) => {
   try {
-    const result = await db.rawQuery(`SELECT * FROM spaces WHERE id = ${req.params.id}`);
-    res.json(result.rows[0]);
+    const space = await spaceRepository.findById(req.params.id);
+    if (!space) {
+        return res.status(404).json({ message: 'Space not found' });
+    }
+    res.json(space);
   } catch (err) {
-    res.status(500).send(err.message);
+    next(err);
   }
 });
 
-// POST create space
-router.post('/', async (req, res) => {
-  const { zone_id, number, status } = req.body;
+// Crear un espacio
+router.post('/', async (req, res, next) => {
   try {
-    await db.rawQuery(`INSERT INTO spaces (zone_id, number, status) VALUES (${zone_id}, '${number}', '${status}')`);
-    res.status(201).json({ 
-      success: true, 
-      message: 'Space created' 
-    });
+    // Validacion basica de entrada (Buenas practicas)
+    if (!req.body.number || !req.body.zone_id) {
+        return res.status(400).json({ message: 'Missing required fields' });
+    }
+    
+    await spaceRepository.create(req.body);
+    res.status(201).json({ success: true, message: 'Space created' });
   } catch (err) {
-    res.status(500).json({ 
-      success: false, 
-      message: err.message,
-      stack: err.stack
-    });
+    next(err);
   }
 });
 
-// PUT update space
-router.put('/:id', async (req, res) => {
-  const { zone_id, number, status } = req.body;
+// Actualizar espacio
+router.put('/:id', async (req, res, next) => {
   try {
-    await db.rawQuery(`UPDATE spaces SET zone_id = ${zone_id}, number = '${number}', status = '${status}' WHERE id = ${req.params.id}`);
-    res.send('Space updated');
+    await spaceRepository.update(req.params.id, req.body);
+    res.json({ message: 'Space updated' });
   } catch (err) {
-    res.status(500).send(err.message);
+    next(err);
   }
 });
 
-// DELETE space
-router.delete('/:id', async (req, res) => {
+// Eliminar espacio
+router.delete('/:id', async (req, res, next) => {
   try {
-    await db.rawQuery(`DELETE FROM spaces WHERE id = ${req.params.id}`);
-    res.send('Space deleted');
+    await spaceRepository.delete(req.params.id);
+    res.json({ message: 'Space deleted' });
   } catch (err) {
-    res.status(500).send(err.message);
+    next(err);
   }
 });
 

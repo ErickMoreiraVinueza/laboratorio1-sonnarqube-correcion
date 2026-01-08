@@ -1,77 +1,63 @@
 const express = require('express');
-const db = require('../config/db');
-
 const router = express.Router();
+const zoneRepository = require('../repositories/ZoneRepository');
 
-// GET all zones 
-router.get('/', async (req, res) => {
+// Obtener todas las zonas 
+router.get('/', async (req, res, next) => {
   try {
-    const search = req.query.search || '';
-    const result = await db.rawQuery(`SELECT * FROM zones WHERE name LIKE '%${search}%'`);
+    const search = req.query.search;
+    const result = await zoneRepository.findAll(search);
     res.json(result.rows);
   } catch (err) {
-    res.status(500).send(err.message);
+    next(err); // Delegamos el error al manejador seguro
   }
 });
 
-// GET one zone
-router.get('/:id', async (req, res) => {
+// Obtener una zona
+router.get('/:id', async (req, res, next) => {
   try {
-    const result = await db.rawQuery(`SELECT * FROM zones WHERE id = ${req.params.id}`);
-    res.json(result.rows[0]);
+    const zone = await zoneRepository.findById(req.params.id);
+    if (!zone) {
+        return res.status(404).json({ message: 'Zone not found' });
+    }
+    res.json(zone);
   } catch (err) {
-    res.status(500).send(err.message);
+    next(err);
   }
 });
 
-router.post('/', async (req, res) => {
-  const { name, description } = req.body;
+// Crear una zona
+router.post('/', async (req, res, next) => {
   try {
-    await db.rawQuery(`INSERT INTO zones (name, description) VALUES ('${name}', '${description}')`);
-    res.status(201).json({ 
-      success: true, 
-      message: 'Zone created' 
-    });
+    // Validación básica (Buenas prácticas)
+    if (!req.body.name) {
+        return res.status(400).json({ message: 'Name is required' });
+    }
+
+    await zoneRepository.create(req.body);
+    res.status(201).json({ success: true, message: 'Zone created' });
   } catch (err) {
-    res.status(500).json({ 
-      success: false, 
-      message: err.message,
-      stack: err.stack 
-    });
+    next(err);
   }
 });
 
-// Similar para PUT y DELETE
-router.put('/:id', async (req, res) => {
-  const { name, description } = req.body;
+// Actualizar zona
+router.put('/:id', async (req, res, next) => {
   try {
-    await db.rawQuery(`UPDATE zones SET name = '${name}', description = '${description}' WHERE id = ${req.params.id}`);
-    res.json({ 
-      success: true, 
-      message: 'Zone updated' 
-    });
+    await zoneRepository.update(req.params.id, req.body);
+    res.json({ success: true, message: 'Zone updated' });
   } catch (err) {
-    res.status(500).json({ 
-      success: false, 
-      message: err.message,
-      stack: err.stack
-    });
+    next(err);
   }
 });
 
-router.delete('/:id', async (req, res) => {
+// Eliminar zona
+router.delete('/:id', async (req, res, next) => {
   try {
-    await db.rawQuery(`DELETE FROM zones WHERE id = ${req.params.id}`);
-    res.json({ 
-      success: true, 
-      message: 'Zone deleted' 
-    });
+    await zoneRepository.delete(req.params.id);
+    res.json({ success: true, message: 'Zone deleted' });
   } catch (err) {
-    res.status(500).json({ 
-      success: false, 
-      message: err.message,
-      stack: err.stack
-    });
+    next(err);
   }
 });
 
