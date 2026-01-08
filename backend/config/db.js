@@ -10,7 +10,7 @@ class DatabaseService {
       password: process.env.DB_PASSWORD,
       port: process.env.DB_PORT,
     });
-    console.log('🔌 Conexión a Base de Datos Inicializada');
+    console.log('Conexión a Base de Datos Inicializada');
   }
 
   async query(text, params) {
